@@ -5,6 +5,7 @@ permissions:
 jobs:
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       VERCEL: '1'
       MYSQL_DATABASE: opspilot_test
@@ -16,4 +17,15 @@ jobs:
           python-version: '3.14'
       - run: test -z "$(git ls-files -- .env '**/.env')"
       - run: python -m pip install -r requirements-job.txt
-      - run: python -m unittest test_job_runtime test_job_cron test_job_ui
+      - name: Run explicit offline JOB quality gate
+        run: python run_job_quality_gate.py --report artifacts/job-unit.json
+      - name: Validate JOB evidence
+        if: always()
+        run: python run_job_quality_gate.py --validate artifacts/job-unit.json
+      - name: Preserve JOB evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-unit-evidence
+          path: artifacts/job-unit.json
+          if-no-files-found: error

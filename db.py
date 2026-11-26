@@ -21,8 +21,13 @@ def get_connection(*, env_prefix=""):
         if ca_pem:
             tls_options = {"ssl": ssl.create_default_context(cadata=ca_pem)}
         else:
-            tls_options = {"ssl_verify_cert": True, "ssl_verify_identity": True}
+            ca_file = os.getenv(env_prefix + "OPSPILOT_MYSQL_CA_FILE")
+            if ca_file:
+                tls_options = {"ssl": ssl.create_default_context(cafile=ca_file)}
+            else:
+                tls_options = {"ssl_verify_cert": True, "ssl_verify_identity": True}
 
+    proxy_host = os.getenv(env_prefix + "OPSPILOT_MYSQL_PROXY_HOST")
     connection = pymysql.connect(
         host=os.getenv(env_prefix + "MYSQL_HOST", "127.0.0.1"),
         port=int(os.getenv(env_prefix + "MYSQL_PORT", "3306")),
@@ -34,8 +39,27 @@ def get_connection(*, env_prefix=""):
         read_timeout=10,
         write_timeout=10,
         cursorclass=pymysql.cursors.DictCursor,
+        defer_connect=bool(proxy_host),
         **tls_options
     )
+
+    if proxy_host:
+        proxy_socket = None
+        try:
+            import socks
+            proxy_socket = socks.create_connection(
+                (os.getenv(env_prefix + "MYSQL_HOST", "127.0.0.1"),
+                 int(os.getenv(env_prefix + "MYSQL_PORT", "3306"))),
+                timeout=5, proxy_type=socks.SOCKS5,
+                proxy_addr=proxy_host,
+                proxy_port=int(os.environ[env_prefix + "OPSPILOT_MYSQL_PROXY_PORT"]),
+                proxy_rdns=True)
+            connection.connect(sock=proxy_socket)
+        except Exception:
+            if proxy_socket is not None:
+                proxy_socket.close()
+            connection.close()
+            raise
 
     if expected:
         try:

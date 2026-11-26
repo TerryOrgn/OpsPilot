@@ -19,7 +19,7 @@ jobs:
           test -z "$(git ls-files -- .env '**/.env')"
           python_bin="$(command -v python)"
           sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 \
-            bash -e -c '
+            "$python_bin" run_job_quality_gate.py --report artifacts/legacy.json --timeout 120 --command bash -e -c '
               "$1" test_audit_retry_policy.py
               "$1" test_audit_retry_backoff.py
               "$1" test_audit_backoff_policy.py
@@ -32,3 +32,14 @@ jobs:
               "$1" test_job_monitoring_timeout_integration.py
               "$1" test_job_tool_timeout_truncation.py
             ' _ "$python_bin"
+
+      - name: Validate command evidence
+        if: always()
+        run: python run_job_quality_gate.py --validate artifacts/legacy.json
+      - name: Preserve command evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-evidence
+          path: artifacts/legacy.json
+          if-no-files-found: error

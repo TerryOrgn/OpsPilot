@@ -5,7 +5,7 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       mysql:
         image: mysql:8.4
@@ -45,7 +45,7 @@ jobs:
           mysql_test < migrations/001_job_monitor.sql
           mysql_test -e "INSERT INTO JOB_MONITOR_CHECKPOINT (MONITOR_NAME, LAST_SCAN_TIME) VALUES ('JOB_MONITOR', NOW(3))"
       - name: Run JOB acceptance suite
-        run: python run_job_acceptance.py
+        run: python run_job_quality_gate.py --report artifacts/acceptance.json --timeout 360 --command python run_job_acceptance.py
       - name: Verify repository timeout conversion
         env:
           OPSPILOT_DB_NAME: opspilot_test
@@ -57,4 +57,26 @@ jobs:
           }
           test "$(mysql_test -NBe 'SELECT DATABASE()')" = opspilot_test
           mysql_test -e "INSERT INTO JOB_EXECUTION_LOG (EXECUTION_ID,SYSTEM_ID,JOB_NAME,BUSINESS_DATE,START_TIME,UPDATED_AT,STATUS) VALUES ('ci-timeout-fixture','TEST','CI timeout',CURRENT_DATE(),NOW()-INTERVAL 2 HOUR,NOW()-INTERVAL 2 HOUR,'RUNNING')"
-          OPSPILOT_DB_HOST="$MYSQL_HOST" OPSPILOT_DB_PORT="$MYSQL_PORT" OPSPILOT_DB_USER="$MYSQL_USER" OPSPILOT_DB_PASSWORD="$MYSQL_PASSWORD" python test_mysql_job_repository_live.py
+          OPSPILOT_DB_HOST="$MYSQL_HOST" OPSPILOT_DB_PORT="$MYSQL_PORT" OPSPILOT_DB_USER="$MYSQL_USER" OPSPILOT_DB_PASSWORD="$MYSQL_PASSWORD" python run_job_quality_gate.py --report artifacts/repository.json --timeout 60 --command python test_mysql_job_repository_live.py
+
+      - name: Validate command evidence
+        if: always()
+        run: python run_job_quality_gate.py --validate artifacts/acceptance.json
+      - name: Preserve command evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-evidence
+          path: artifacts/acceptance.json
+          if-no-files-found: error
+
+      - name: Validate command evidence
+        if: always()
+        run: python run_job_quality_gate.py --validate artifacts/repository.json
+      - name: Preserve command evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-evidence
+          path: artifacts/repository.json
+          if-no-files-found: error

@@ -21,7 +21,13 @@ def analyze_job_abnormalities(result, *, client, model):
                                      or (job.get("alert_type") == "JOB_TIMEOUT"
                                          and job.get("status") in ("RUNNING", "SUCCESS")))
     ]
-    report = {"facts": {"summary": summary, "rows": evidence}}
+    omitted = result["total_abnormal_count"] - len(evidence)
+    scope = {"evidence_count": len(evidence), "omitted_count": omitted,
+             "truncated": omitted > 0}
+    if omitted:
+        summary += f" 其中{omitted}条异常未纳入AI分析证据。"
+    report = {"facts": {"summary": summary, "rows": evidence,
+                        "analysis_scope": scope}}
     if not evidence:
         return {**report, "status": "no_evidence"}
 

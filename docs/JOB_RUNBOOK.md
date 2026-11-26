@@ -85,3 +85,7 @@ run_job_acceptance.py：运行配置、日志脱敏、SIGTERM、双任务注册�
 - 合成 FAILED 记录创建 `JOB_FAILED` 告警，通知成功发送，`failed=0`。将记录改为 SUCCESS 后，系统关闭失败告警并创建了超时告警，因为首次合成开始时间早于当前时间约 12 秒。将合成执行时长调整为 1 秒后，系统关闭超时告警并发送恢复通知。各轮通知均成功，最终返回 HTTP 200。
 - 单 JOB checkpoint 连续推进。执行 ID 为 `PRODTEST_dc9a048ee3ba11f1b5f6` 的合成 JOB、关联告警、状态历史、通知和专用 checkpoint 已由操作者确认清理。
 - Production 定时 Cron 于北京时间 11 月 19 日 09:07 返回 HTTP 200，默认 checkpoint 从 11 月 18 日 11:35:56 推进到 11 月 19 日 09:08:04。时间与 Vercel 计划窗口一致，日志未显式标明触发来源。
+
+## 本地SOCKS5与CA文件
+安装requirements-job.txt（含固定PySocks版本）。通过OPSPILOT_MYSQL_PROXY_HOST/PORT启用无认证SOCKS5，数据库域名在代理端解析，MYSQL_HOST仍为证书匹配的数据库域名；不做全局socket替换。OPSPILOT_MYSQL_TLS=1时可用OPSPILOT_MYSQL_CA_FILE指定CA文件，已有CA_PEM内容优先于文件；保留证书与主机名验证。不配置代理时沿用直连。相同设置支持既有env_prefix。
+本地7897代理仅适用于运行该代理的机器，不能直接复制至远端CI/生产。私有.env本轮未修改；验收通过子进程临时注入配置。测试账号必须具有本手册定义的测试fixture读写/清理权限；权限不足时停止，不自行授权。

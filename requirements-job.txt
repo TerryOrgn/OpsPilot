@@ -1,3 +1,4 @@
 PyMySQL==1.2.3
 python-dotenv==1.2.4
 APScheduler==3.11.3
+PySocks==1.7.1
